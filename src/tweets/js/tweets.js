@@ -63,6 +63,22 @@
     pagerEl.hidden = true;
   }
 
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  // created_at is ISO-8601 UTC; format by string split so no local-timezone
+  // shifting can occur (new Date() would re-render the hour).
+  function formatTweetDate(iso) {
+    var match = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(iso);
+    if (!match) {
+      return iso;
+    }
+    var monthIndex = parseInt(match[2], 10) - 1;
+    var day = parseInt(match[3], 10);
+    return MONTHS[monthIndex] + ' ' + day + ', ' + match[1] +
+      ' at ' + match[4] + ':' + match[5] + ' UTC';
+  }
+
   function render(data) {
     var meta = data.meta;
     resultsEl.textContent = '';
@@ -72,29 +88,49 @@
     (data.tweets || []).forEach(function (tweet) {
       var li = document.createElement('li');
 
-      var time = document.createElement('time');
-      time.dateTime = tweet.created_at;
-      time.textContent = tweet.created_at;
+      var card = document.createElement('div');
+      card.className = 'card';
 
-      var p = document.createElement('p');
-      p.textContent = tweet.full_text;
+      var dateBlock = document.createElement('div');
 
-      li.appendChild(time);
-      li.appendChild(p);
+      var dateTop = document.createElement('span');
+      var dayEl = document.createElement('span');
+      dayEl.className = 'day';
+      dayEl.textContent = /(\d{2})/.exec(tweet.created_at)[0] + ', ';
+      var monthEl = document.createElement('span');
+      monthEl.className = 'month';
+      monthEl.textContent =
+        MONTHS[parseInt(tweet.created_at.slice(5, 7), 10) - 1];
+      dateTop.appendChild(dayEl);
+      dateTop.appendChild(monthEl);
 
+      var dateBottom = document.createElement('span');
+      var yearEl = document.createElement('span');
+      yearEl.className = 'year';
+      yearEl.textContent = tweet.created_at.slice(0, 4);
+      dateBottom.appendChild(yearEl);
+
+      dateBlock.appendChild(dateTop);
+      dateBlock.appendChild(dateBottom);
+
+      var textBlock = document.createElement('div');
+
+      var heading = document.createElement('h3');
+      heading.textContent = tweet.snippet ? tweet.snippet : tweet.full_text;
+
+      var metaP = document.createElement('p');
+      metaP.className = 'meta';
+      metaP.textContent = formatTweetDate(tweet.created_at);
       if (tweet.in_reply_to_screen_name) {
-        var reply = document.createElement('p');
-        reply.className = 'reply-to';
-        reply.textContent = 'In reply to @' + tweet.in_reply_to_screen_name;
-        li.appendChild(reply);
+        metaP.textContent += ' · In reply to @' + tweet.in_reply_to_screen_name;
       }
 
-      if (tweet.snippet) {
-        var snip = document.createElement('p');
-        snip.className = 'snippet';
-        snip.textContent = tweet.snippet;
-        li.appendChild(snip);
-      }
+      textBlock.appendChild(heading);
+      textBlock.appendChild(metaP);
+
+      card.appendChild(dateBlock);
+      card.appendChild(textBlock);
+      li.appendChild(card);
 
       list.appendChild(li);
     });
