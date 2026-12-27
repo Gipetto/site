@@ -4,6 +4,7 @@ SVGFLAGS := --config ./svgo.config.mjs
 SVGFLAGS_SPRITES := --config ./svgo-sprites.config.mjs
 ASSETS := src/assets
 PHP_PORT ?= 8123
+PHP_BIND ?= 0.0.0.0
 
 install:
 	npm ci
@@ -11,7 +12,7 @@ install:
 
 serve:
 	npm run dev & npm_pid=$$!; \
-	php -S 127.0.0.1:$(PHP_PORT) -t _site & php_pid=$$!; \
+	php -S $(PHP_BIND):$(PHP_PORT) -t _site & php_pid=$$!; \
 	trap 'kill $$npm_pid $$php_pid 2>/dev/null' EXIT INT TERM; \
 	wait $$npm_pid
 

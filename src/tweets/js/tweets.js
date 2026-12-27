@@ -3,7 +3,7 @@
 
   // Dev-only: on the Eleventy livereload server (:8080) the API is served by
   // php -S on :8123. Production stays same-origin (CSP connect-src 'self').
-  const API = location.port === '8080' ? '//127.0.0.1:8123/tweets/api.php' : '/tweets/api.php';
+  const API = location.port === '8080' ? '//' + location.hostname + ':8123/tweets/api.php' : '/tweets/api.php';
 
   var resultsEl = document.getElementById('results');
   var pagerEl = document.getElementById('pager');
