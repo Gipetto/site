@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 ini_set('display_errors', '0');
 
+// Dev-only CORS: php -S only, so the Eleventy livereload page (:8080) can
+// call this API. Real Apache never matches; production is same-origin.
+if (str_contains($_SERVER['SERVER_SOFTWARE'] ?? '', 'Development Server')) {
+    header('Access-Control-Allow-Origin: *');
+}
+
 /**
  * Read-only JSON API over the archived Twitter export (tweets.db).
  * Browsing, year filtering, and FTS5 search. No writes, ever.
