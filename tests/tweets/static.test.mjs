@@ -52,6 +52,15 @@ check("AC1 index.html has a results container element", () => {
     "no element with id results|tweet-results|results-container|search-results",
   );
 });
+check("AC1 index.html has no inline <script> bodies (production CSP forbids them)", () => {
+  const html = fs.readFileSync(indexHtml, "utf8");
+  // Every <script ...> ... </script> pair must be src-based with empty content;
+  // a self-closing <script .../> is vacuously fine.
+  const inline = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(
+    ([, attrs, body]) => !/\bsrc\s*=/.test(attrs) || body.trim() !== "",
+  );
+  assert(inline.length === 0, `${inline.length} inline <script> body(ies); CSP script-src would block them`);
+});
 
 // AC2: passthrough byte-identity + DB matches source of truth.
 for (const f of ["api.php", "tweets.db", ".htaccess"]) {
