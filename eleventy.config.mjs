@@ -19,6 +19,9 @@ export default function(eleventyConfig) {
   eleventyConfig.addPassthroughCopy("src/poocherino/assets")
   eleventyConfig.addPassthroughCopy({ "src/poocherino/.htaccess": "poocherino/.htaccess" })
   eleventyConfig.addPassthroughCopy("src/avatar")
+  eleventyConfig.addPassthroughCopy("src/tweets/api.php")
+  eleventyConfig.addPassthroughCopy("src/tweets/tweets.db")
+  eleventyConfig.addPassthroughCopy({ "src/tweets/.htaccess": "tweets/.htaccess" })
   eleventyConfig.addPassthroughCopy("src/.well-known")
   
   eleventyConfig.watchIgnores.add("src/sass/**/*.scss")

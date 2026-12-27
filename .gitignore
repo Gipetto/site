@@ -7,4 +7,5 @@ scripts/_flickr_auth/oauth_token.txt
 .claude/
 AGENTS.md
 CLAUDE.md
+ACCEPTANCE.md
 
