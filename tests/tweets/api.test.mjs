@@ -1,7 +1,7 @@
 // HTTP acceptance tests against the built _site/tweets served by php -S in
 // Docker (AC3–AC7). Expects BASE to already be serving; run.sh owns the
 // container lifecycle. Run with: node tests/tweets/api.test.mjs
-import { BASE, SITE_TWEETS, openSourceDb, expectedCounts } from "./helpers.mjs";
+import { BASE, openSourceDb, expectedCounts } from "./helpers.mjs";
 
 const failures = [];
 async function check(name, fn) {
