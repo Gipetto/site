@@ -80,9 +80,9 @@
       var before = text.slice(pos, match.index);
       var url = match[0];
       var punct = TRAILING_PUNCT.exec(url);
+      var punctStr = punct ? punct[0] : '';
       if (punct) {
         url = url.slice(0, url.length - punct[0].length);
-        before = before + punct[0];
       }
       if (before) {
         frag.appendChild(document.createTextNode(before));
@@ -94,6 +94,9 @@
       a.rel = 'noopener nofollow';
       a.title = url;
       frag.appendChild(a);
+      if (punctStr) {
+        frag.appendChild(document.createTextNode(punctStr));
+      }
       pos = match.index + match[0].length;
     }
     if (pos === 0) {
