@@ -110,7 +110,7 @@
     var frag = document.createDocumentFragment();
     var segments = [];
 
-    function addKind(list, kind, mapFn) {
+    function addKind(list, mapFn) {
       (list || []).forEach(function (e) {
         var indices = e.indices;
         if (!Array.isArray(indices)) {
@@ -129,24 +129,19 @@
       });
     }
 
+    function mapUrlEntity(e) {
+      return {
+        kind: 'url',
+        label: e.display_url,
+        href: e.expanded_url,
+        title: e.expanded_url
+      };
+    }
+
     entities = entities || {};
-    addKind(entities.urls, 'url', function (e) {
-      return {
-        kind: 'url',
-        label: e.display_url,
-        href: e.expanded_url,
-        title: e.expanded_url
-      };
-    });
-    addKind(entities.media, 'url', function (e) {
-      return {
-        kind: 'url',
-        label: e.display_url,
-        href: e.expanded_url,
-        title: e.expanded_url
-      };
-    });
-    addKind(entities.users, 'user', function (e) {
+    addKind(entities.urls, mapUrlEntity);
+    addKind(entities.media, mapUrlEntity);
+    addKind(entities.users, function (e) {
       var href = 'https://twitter.com/' + encodeURIComponent(e.screen_name);
       return {
         kind: 'user',
@@ -155,7 +150,7 @@
         title: href
       };
     });
-    addKind(entities.tags, 'tag', function (e) {
+    addKind(entities.tags, function (e) {
       return {
         kind: 'tag',
         label: '#' + e.text,
