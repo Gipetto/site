@@ -79,6 +79,7 @@ try {
     if ($q !== null) {
         $countSql = 'SELECT COUNT(*) FROM tweets_fts WHERE tweets_fts MATCH :q';
         $listSql = 'SELECT t.id, t.created_at, t.full_text, t.in_reply_to_screen_name, '
+            . "t.entities, "
             . "snippet(tweets_fts, 0, '[', ']', ' … ', 10) AS snippet "
             . 'FROM tweets_fts '
             . 'JOIN tweets t ON t.rowid = tweets_fts.rowid '
@@ -91,7 +92,7 @@ try {
             $where = ' WHERE substr(created_at, 1, 4) = :year';
         }
         $countSql = 'SELECT COUNT(*) FROM tweets' . $where;
-        $listSql = 'SELECT id, created_at, full_text, in_reply_to_screen_name '
+        $listSql = 'SELECT id, created_at, full_text, in_reply_to_screen_name, entities '
             . 'FROM tweets' . $where . ' '
             . 'ORDER BY created_at DESC, id DESC '
             . 'LIMIT :limit OFFSET :offset';
@@ -121,6 +122,9 @@ try {
             'created_at' => $row['created_at'],
             'full_text' => $row['full_text'],
             'in_reply_to_screen_name' => $row['in_reply_to_screen_name'],
+            'entities' => $row['entities'] !== null
+                ? json_decode($row['entities'], true)
+                : null,
         ];
         if ($q !== null) {
             $tweet['snippet'] = $row['snippet'];

@@ -1,6 +1,6 @@
 @use "_variables";
 
-.blog {
+.blog, .tweets {
   .rss-feed {
     font-weight: normal;
 
@@ -210,6 +210,14 @@
           &:is([hidden]) {
             display: none;
           }
+
+          &.retweet .card {
+            opacity: 0.75;
+            transition: opacity 0.15s ease;
+            &:hover {
+              opacity: 1;
+            }
+          }
         }
   
         .card {
@@ -273,5 +281,11 @@
         }
       }
     }
+  }
+
+  .tweet-years {
+    margin-bottom: 1rem;
+    display: flex;
+    gap: 0.5rem;
   }
 }

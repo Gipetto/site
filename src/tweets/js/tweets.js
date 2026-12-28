@@ -63,6 +63,163 @@
     pagerEl.hidden = true;
   }
 
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  // Some archived text (2008-era raw URLs, flattened RT stubs whose t.co
+  // tokens lost entity records) has http(s) links with no matching entity.
+  // Match only gap text, so entity-rendered links can't double-link.
+  var BARE_URL_RE = /https?:\/\/\S+/g;
+  var TRAILING_PUNCT = /[.,;:!?'"\u2019\u201d)\]}]+$/;
+
+  function appendTextWithBareLinks(frag, text) {
+    BARE_URL_RE.lastIndex = 0;
+    var pos = 0;
+    var match;
+    while ((match = BARE_URL_RE.exec(text)) !== null) {
+      var before = text.slice(pos, match.index);
+      var url = match[0];
+      var punct = TRAILING_PUNCT.exec(url);
+      var punctStr = punct ? punct[0] : '';
+      if (punct) {
+        url = url.slice(0, url.length - punct[0].length);
+      }
+      if (before) {
+        frag.appendChild(document.createTextNode(before));
+      }
+      var a = document.createElement('a');
+      a.textContent = url;
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noopener nofollow';
+      a.title = url;
+      frag.appendChild(a);
+      if (punctStr) {
+        frag.appendChild(document.createTextNode(punctStr));
+      }
+      pos = match.index + match[0].length;
+    }
+    if (pos === 0) {
+      frag.appendChild(document.createTextNode(text));
+    } else if (pos < text.length) {
+      frag.appendChild(document.createTextNode(text.slice(pos)));
+    }
+  }
+
+  // Twitter-style linkification: split full_text by entity indices and turn
+  // each entity into an <a>. Indices arrive as JSON values (ints from the
+  // DB, but coerce defensively); invalid or out-of-range ones are skipped.
+  function buildLinkedText(text, entities) {
+    var frag = document.createDocumentFragment();
+    var segments = [];
+
+    function addKind(list, mapFn) {
+      (list || []).forEach(function (e) {
+        var indices = e.indices;
+        if (!Array.isArray(indices)) {
+          return;
+        }
+        var start = parseInt(indices[0], 10);
+        var end = parseInt(indices[1], 10);
+        if (!isFinite(start) || !isFinite(end) || start >= end ||
+            end > text.length) {
+          return;
+        }
+        var seg = mapFn(e);
+        seg.start = start;
+        seg.end = end;
+        segments.push(seg);
+      });
+    }
+
+    function mapUrlEntity(e) {
+      return {
+        kind: 'url',
+        label: e.display_url,
+        href: e.expanded_url,
+        title: e.expanded_url
+      };
+    }
+
+    entities = entities || {};
+    addKind(entities.urls, mapUrlEntity);
+    addKind(entities.media, mapUrlEntity);
+    addKind(entities.users, function (e) {
+      var href = 'https://twitter.com/' + encodeURIComponent(e.screen_name);
+      return {
+        kind: 'user',
+        label: '@' + e.screen_name,
+        href: href,
+        title: href
+      };
+    });
+    addKind(entities.tags, function (e) {
+      return {
+        kind: 'tag',
+        label: '#' + e.text,
+        href: '/tweets/?q=' + encodeURIComponent(e.text)
+      };
+    });
+
+    var PRIORITY = { url: 0, user: 1, tag: 2 };
+    segments.sort(function (a, b) {
+      if (a.start !== b.start) {
+        return a.start - b.start;
+      }
+      return PRIORITY[a.kind] - PRIORITY[b.kind];
+    });
+
+    // Greedy: keep non-overlapping segments in order.
+    var kept = [];
+    var prevEnd = 0;
+    segments.forEach(function (seg) {
+      if (seg.start < prevEnd) {
+        return;
+      }
+      kept.push(seg);
+      prevEnd = seg.end;
+    });
+
+    var pos = 0;
+    kept.forEach(function (seg) {
+      if (seg.start > pos) {
+        appendTextWithBareLinks(frag, text.slice(pos, seg.start));
+      }
+      if (seg.kind === 'url' && !/^https?:\/\//i.test(seg.href || '')) {
+        // Not a web URL: render the raw token as plain text, never an href.
+        frag.appendChild(document.createTextNode(text.slice(seg.start, seg.end)));
+      } else {
+        var a = document.createElement('a');
+        a.textContent = seg.label;
+        a.href = seg.href;
+        if (seg.kind === 'url' || seg.kind === 'user') {
+          a.target = '_blank';
+          a.rel = 'noopener nofollow';
+          a.title = seg.title;
+        }
+        frag.appendChild(a);
+      }
+      pos = seg.end;
+    });
+    if (pos < text.length) {
+      appendTextWithBareLinks(frag, text.slice(pos));
+    }
+    return frag;
+  }
+
+  // created_at is ISO-8601 UTC; format by string split so no local-timezone
+  // shifting can occur (new Date() would re-render the hour).
+  function formatTweetDate(iso) {
+    var match = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(iso);
+    if (!match) {
+      return iso;
+    }
+    var monthIndex = parseInt(match[2], 10) - 1;
+    var day = parseInt(match[3], 10);
+    return MONTHS[monthIndex] + ' ' + day + ', ' + match[1] +
+      ' at ' + match[4] + ':' + match[5] + ' UTC';
+  }
+
   function render(data) {
     var meta = data.meta;
     resultsEl.textContent = '';
@@ -72,29 +229,67 @@
     (data.tweets || []).forEach(function (tweet) {
       var li = document.createElement('li');
 
-      var time = document.createElement('time');
-      time.dateTime = tweet.created_at;
-      time.textContent = tweet.created_at;
-
-      var p = document.createElement('p');
-      p.textContent = tweet.full_text;
-
-      li.appendChild(time);
-      li.appendChild(p);
-
-      if (tweet.in_reply_to_screen_name) {
-        var reply = document.createElement('p');
-        reply.className = 'reply-to';
-        reply.textContent = 'In reply to @' + tweet.in_reply_to_screen_name;
-        li.appendChild(reply);
+      if (tweet.full_text.indexOf('RT @') === 0) {
+        li.className = 'retweet';
       }
 
+      var card = document.createElement('div');
+      card.className = 'card';
+
+      var dateBlock = document.createElement('div');
+
+      var dateTop = document.createElement('span');
+      var dayEl = document.createElement('span');
+      dayEl.className = 'day';
+      dayEl.textContent = /(\d{2})/.exec(tweet.created_at)[0] + ', ';
+      var monthEl = document.createElement('span');
+      monthEl.className = 'month';
+      monthEl.textContent =
+        MONTHS[parseInt(tweet.created_at.slice(5, 7), 10) - 1];
+      dateTop.appendChild(dayEl);
+      dateTop.appendChild(monthEl);
+
+      var dateBottom = document.createElement('span');
+      var yearEl = document.createElement('span');
+      yearEl.className = 'year';
+      yearEl.textContent = tweet.created_at.slice(0, 4);
+      dateBottom.appendChild(yearEl);
+
+      dateBlock.appendChild(dateTop);
+      dateBlock.appendChild(dateBottom);
+
+      var textBlock = document.createElement('div');
+
+      var heading = document.createElement('h3');
       if (tweet.snippet) {
-        var snip = document.createElement('p');
-        snip.className = 'snippet';
-        snip.textContent = tweet.snippet;
-        li.appendChild(snip);
+        // Search mode: plain FTS snippet, no linkification inside snippets.
+        heading.textContent = tweet.snippet;
+      } else {
+        heading.appendChild(buildLinkedText(tweet.full_text, tweet.entities));
       }
+
+      var metaP = document.createElement('p');
+      metaP.className = 'meta';
+      metaP.textContent = formatTweetDate(tweet.created_at);
+      if (tweet.in_reply_to_screen_name) {
+        metaP.appendChild(
+          document.createTextNode(' · In reply to ')
+        );
+        var replyLink = document.createElement('a');
+        replyLink.textContent = '@' + tweet.in_reply_to_screen_name;
+        replyLink.href = 'https://twitter.com/' +
+          encodeURIComponent(tweet.in_reply_to_screen_name);
+        replyLink.target = '_blank';
+        replyLink.rel = 'noopener nofollow';
+        metaP.appendChild(replyLink);
+      }
+
+      textBlock.appendChild(heading);
+      textBlock.appendChild(metaP);
+
+      card.appendChild(dateBlock);
+      card.appendChild(textBlock);
+      li.appendChild(card);
 
       list.appendChild(li);
     });
