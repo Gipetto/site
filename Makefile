@@ -12,7 +12,7 @@ install:
 
 serve:
 	npm run dev & npm_pid=$$!; \
-	php -S $(PHP_BIND):$(PHP_PORT) -t _site & php_pid=$$!; \
+	php -S $(PHP_BIND):$(PHP_PORT) -t _site scripts/dev-router.php & php_pid=$$!; \
 	trap 'kill $$npm_pid $$php_pid 2>/dev/null' EXIT INT TERM; \
 	wait $$npm_pid
 
