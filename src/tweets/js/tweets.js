@@ -88,6 +88,10 @@
     (data.tweets || []).forEach(function (tweet) {
       var li = document.createElement('li');
 
+      if (tweet.full_text.indexOf('RT @') === 0) {
+        li.className = 'retweet';
+      }
+
       var card = document.createElement('div');
       card.className = 'card';
 
